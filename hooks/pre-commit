@@ -3,9 +3,16 @@
 import re
 import subprocess
 import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+def _project_root():
+    """Resolve the repo root via git itself; works whether this script lives in
+    hooks/ (source) or .git/hooks/ (installed) since it doesn't rely on file location."""
+    result = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    return result.stdout.strip()
+
+
+sys.path.insert(0, _project_root())
 
 from detector.scanner import scan_text  # detection runs in-process, no server required
 
