@@ -1,0 +1,58 @@
+<!-- Searchable, filterable table of all detections. -->
+{% extends "base.html" %}
+{% block title %}History - SecretGuard{% endblock %}
+
+{% block content %}
+<h1 class="mb-4">Detection History</h1>
+
+<form method="get" class="row g-2 mb-4">
+  <div class="col-md-4">
+    <input type="text" class="form-control" name="search" placeholder="Search file or sample..." value="{{ filters.search }}">
+  </div>
+  <div class="col-md-3">
+    <select name="severity" class="form-select">
+      <option value="">All severities</option>
+      {% for level in ['low', 'medium', 'high', 'critical'] %}
+      <option value="{{ level }}" {% if filters.severity == level %}selected{% endif %}>{{ level }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3">
+    <input type="text" class="form-control" name="type" placeholder="Secret type..." value="{{ filters.type }}">
+  </div>
+  <div class="col-md-2">
+    <button type="submit" class="btn btn-primary w-100">Filter</button>
+  </div>
+</form>
+
+<table class="table table-striped align-middle">
+  <thead>
+    <tr>
+      <th>Timestamp</th>
+      <th>File</th>
+      <th>Line</th>
+      <th>Type</th>
+      <th>Method</th>
+      <th>Severity</th>
+      <th>Masked Sample</th>
+      <th>Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for d in detections %}
+    <tr>
+      <td>{{ d.timestamp }}</td>
+      <td>{{ d.fileName }}</td>
+      <td>{{ d.lineNumber }}</td>
+      <td>{{ d.secretType }}</td>
+      <td>{{ d.detectionMethod }}</td>
+      <td><span class="badge bg-{{ {'critical': 'danger', 'high': 'warning', 'medium': 'info', 'low': 'secondary'}.get(d.severity, 'secondary') }}">{{ d.severity }}</span></td>
+      <td><code>{{ d.maskedSample }}</code></td>
+      <td>{{ d.status }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8" class="text-muted">No detections found.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

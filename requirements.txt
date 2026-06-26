@@ -1,0 +1,7 @@
+flask
+pymongo
+python-dotenv
+requests
+scikit-learn
+joblib
+pytest

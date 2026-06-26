@@ -1,0 +1,8 @@
+/* Custom styles layered on top of the Bootstrap CDN theme. */
+body {
+  background-color: #f8f9fa;
+}
+
+.card .display-6 {
+  font-weight: 600;
+}

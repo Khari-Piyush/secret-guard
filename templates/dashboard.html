@@ -1,0 +1,86 @@
+<!-- Dashboard overview: stat cards, severity doughnut, trend line, recent-activity feed. -->
+{% extends "base.html" %}
+{% block title %}Dashboard - SecretGuard{% endblock %}
+
+{% block content %}
+<h1 class="mb-4">Dashboard</h1>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card text-bg-primary h-100">
+      <div class="card-body">
+        <h6 class="card-title">Total Detections</h6>
+        <p class="display-6 mb-0">{{ summary.total }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-bg-danger h-100">
+      <div class="card-body">
+        <h6 class="card-title">Critical</h6>
+        <p class="display-6 mb-0">{{ summary.bySeverity.get('critical', 0) }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-bg-warning h-100">
+      <div class="card-body">
+        <h6 class="card-title">High</h6>
+        <p class="display-6 mb-0">{{ summary.bySeverity.get('high', 0) }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-bg-secondary h-100">
+      <div class="card-body">
+        <h6 class="card-title">Blocked</h6>
+        <p class="display-6 mb-0">{{ recent | selectattr('status', 'equalto', 'blocked') | list | length }}</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-5">
+    <div class="card h-100">
+      <div class="card-body">
+        <h6 class="card-title">Severity Distribution</h6>
+        <canvas id="severityChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-7">
+    <div class="card h-100">
+      <div class="card-body">
+        <h6 class="card-title">Detections Over Time</h6>
+        <canvas id="trendChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <h6 class="card-title">Recent Activity</h6>
+    <ul class="list-group list-group-flush">
+      {% for d in recent %}
+      <li class="list-group-item d-flex justify-content-between align-items-center">
+        <span>
+          <span class="badge bg-{{ {'critical': 'danger', 'high': 'warning', 'medium': 'info', 'low': 'secondary'}.get(d.severity, 'secondary') }}">{{ d.severity }}</span>
+          {{ d.secretType }} in {{ d.fileName }}:{{ d.lineNumber }}
+        </span>
+        <small class="text-muted">{{ d.timestamp }}</small>
+      </li>
+      {% else %}
+      <li class="list-group-item text-muted">No detections yet.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script id="severity-data" type="application/json">{{ summary.bySeverity | tojson }}</script>
+<script id="trend-data" type="application/json">{{ trends | tojson }}</script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}
