@@ -1,0 +1,2 @@
+#!/usr/bin/env python
+# SecretGuard pre-push hook (future enhancement): second-line-of-defence scan before push.

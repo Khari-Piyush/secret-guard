@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "secretguard-cli"
+version = "0.1.0"
+description = "Secret detection and prevention for Git repositories"
+requires-python = ">=3.9"
+dependencies = [
+    "flask>=3.0",
+    "pymongo>=4.0",
+    "python-dotenv>=1.0",
+    "requests>=2.28",
+]
+
+[project.scripts]
+secretguard = "secretguard.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["secretguard*", "detector*"]
+
+[tool.setuptools.package-data]
+"secretguard" = ["hooks/*"]

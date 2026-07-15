@@ -35,7 +35,7 @@ def load(repo_root=None):
 
     ignore_path = os.path.join(repo_root, ".secretguardignore")
     try:
-        with open(ignore_path, encoding="utf-8") as fh:
+        with open(ignore_path, encoding="utf-8-sig") as fh:
             for raw_line in fh:
                 entry = raw_line.strip()
                 if not entry or entry.startswith("#"):
