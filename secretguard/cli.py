@@ -13,8 +13,6 @@ Exit codes: 0 = clean / success, 1 = secret found / error.
 
 import argparse
 import os
-import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -28,6 +26,8 @@ except ImportError:
         file=sys.stderr,
     )
     sys.exit(1)
+
+from secretguard.hook import get_staged_diff, parse_added_lines
 
 _MARKER = "SecretGuard"
 _SKIP_DIRS = {
@@ -52,11 +52,6 @@ def _repo_root():
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def _bundled_hooks_dir():
-    """Return the directory containing the hook scripts bundled with this package."""
-    return Path(__file__).parent / "hooks"
-
-
 def _git_hooks_dir(repo_root):
     return Path(repo_root) / ".git" / "hooks"
 
@@ -79,46 +74,26 @@ def _walk_files(root):
     for entry in root.rglob("*"):
         if not entry.is_file():
             continue
-        # Skip any path component that names a noise directory
         if any(part in _SKIP_DIRS for part in entry.parts):
             continue
         if _is_text_file(entry):
             yield entry
 
 
-def _get_staged_diff():
-    result = subprocess.run(
-        ["git", "diff", "--cached", "--unified=0"],
-        capture_output=True, text=True,
+def _make_launcher(python_exe):
+    """Return sh-compatible pre-commit hook content that calls the installed secretguard.hook.
+
+    Uses the absolute path to sys.executable so the hook always runs under the
+    Python that has secretguard-cli installed, regardless of what 'python' is on PATH
+    in the target repo's shell environment.  Backslashes are converted to forward
+    slashes so the path is valid inside Git's bundled sh on Windows.
+    """
+    exe = python_exe.replace("\\", "/")
+    return (
+        "#!/bin/sh\n"
+        "# SecretGuard pre-commit hook\n"
+        f'exec "{exe}" -m secretguard.hook\n'
     )
-    return result.stdout
-
-
-def _parse_added_lines(diff_text):
-    """Yield (filename, line_number, line_content) for each added line in a unified diff."""
-    current_file = None
-    current_line = None
-    for raw in diff_text.splitlines():
-        if raw.startswith("diff --git") or raw.startswith("index ") or raw.startswith("--- "):
-            continue
-        if raw.startswith("+++ "):
-            path = raw[4:].strip()
-            current_file = path[2:] if path.startswith("b/") else path
-            continue
-        if raw.startswith("@@"):
-            m = re.search(r"\+(\d+)", raw)
-            if m:
-                current_line = int(m.group(1))
-            continue
-        if raw.startswith("+"):
-            if current_line is not None:
-                yield (current_file or "<staged>", current_line, raw[1:])
-                current_line += 1
-            continue
-        if raw.startswith("-"):
-            continue
-        if current_line is not None:
-            current_line += 1
 
 
 def _print_findings(blocking, allowlisted_count):
@@ -144,19 +119,23 @@ def cmd_init(args):
         print("error: not inside a git repository.", file=sys.stderr)
         sys.exit(1)
 
-    src_dir = _bundled_hooks_dir()
     dst_dir = _git_hooks_dir(repo_root)
     dst_dir.mkdir(parents=True, exist_ok=True)
 
-    for hook_name in ("pre-commit", "pre-push"):
-        src = src_dir / hook_name
+    hooks = {
+        "pre-commit": _make_launcher(sys.executable),
+        "pre-push": "#!/bin/sh\n# SecretGuard pre-push hook\n# (reserved for future use)\n",
+    }
+
+    for hook_name, content in hooks.items():
         dst = dst_dir / hook_name
-        shutil.copy2(str(src), str(dst))
+        dst.write_text(content, encoding="utf-8")
         if os.name != "nt":  # chmod +x on Unix/macOS
             dst.chmod(dst.stat().st_mode | 0o111)
         print(f"Installed {hook_name} -> {dst}")
 
-    print("\nDone. SecretGuard hooks are active for this repository.")
+    print(f"\nDone. SecretGuard hooks are active for this repository.")
+    print(f"  (Python: {sys.executable})")
 
 
 # ---------------------------------------------------------------------------
@@ -171,8 +150,8 @@ def cmd_scan(args):
     scan_path = getattr(args, "path", None)
 
     if scan_path is None:
-        # Staged diff only
-        for filename, line_no, content in _parse_added_lines(_get_staged_diff()):
+        # Staged diff only — reuse the same diff parsing the hook uses
+        for filename, line_no, content in parse_added_lines(get_staged_diff()):
             for finding in scan_text(content, filename=filename, allowlist=allowlist):
                 finding["line"] = line_no
                 findings.append(finding)
@@ -252,7 +231,7 @@ def cmd_ignore(args):
     entry = args.string.strip()
 
     if ignore_path.exists():
-        lines = ignore_path.read_text(encoding="utf-8").splitlines()
+        lines = ignore_path.read_text(encoding="utf-8-sig").splitlines()
         if entry in lines:
             print(f"Already in .secretguardignore: {entry}")
             return
