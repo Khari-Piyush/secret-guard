@@ -12,8 +12,10 @@ def _project_root():
     return result.stdout.strip()
 
 
-sys.path.insert(0, _project_root())
+_ROOT = _project_root()
+sys.path.insert(0, _ROOT)
 
+from detector.allowlist import load as load_allowlist  # noqa: E402
 from detector.scanner import scan_text  # detection runs in-process, no server required
 
 API_URL = "http://localhost:5000/api/detections"
@@ -56,11 +58,11 @@ def parse_added_lines(diff_text):
             current_line += 1
 
 
-def scan_staged_changes():
+def scan_staged_changes(allowlist):
     """Scan every added line for secrets; returns findings with correct file/line attribution."""
     findings = []
     for filename, line_no, content in parse_added_lines(get_staged_diff()):
-        for finding in scan_text(content, filename=filename):
+        for finding in scan_text(content, filename=filename, allowlist=allowlist):
             finding["line"] = line_no
             findings.append(finding)
     return findings
@@ -77,13 +79,16 @@ def log_findings(findings):
 
 
 def main():
-    findings = scan_staged_changes()
+    allowlist = load_allowlist(repo_root=_ROOT)
+    findings = scan_staged_changes(allowlist)
 
-    if findings:
+    blocking = [f for f in findings if f["status"] == "blocked"]
+
+    if blocking:
         print("\nSecretGuard: potential secret(s) detected - commit blocked!\n")
-        for f in findings:
+        for f in blocking:
             print(f"  {f['file']}:{f['line']} [{f['type']}] ({f['method']}) -> {f['masked_sample']}")
-        log_findings(findings)
+        log_findings(blocking)
         print("\nRemove the secret (or move it to an environment variable) and commit again.\n")
         sys.exit(1)
 

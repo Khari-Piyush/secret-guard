@@ -41,8 +41,15 @@ def _matched_secret(line):
     return None, None
 
 
-def scan_text(text, filename="<staged>"):
-    """Scan text line-by-line for secrets; returns findings = [{file, line, type, method, masked_sample}]."""
+def scan_text(text, filename="<staged>", allowlist=None):
+    """Scan text line-by-line for secrets; returns findings = [{file, line, type, method, masked_sample, status}].
+
+    status is "blocked" for real secrets or "allowlisted" when the file path or candidate value
+    matches an entry in the provided Allowlist object.  Callers that block commits should filter
+    to findings where status == "blocked".
+    """
+    file_ignored = allowlist is not None and allowlist.is_file_ignored(filename)
+
     candidates_by_line = {}
     for line_num, token in tokenize(text):
         candidates_by_line.setdefault(line_num, []).append(token)
@@ -63,12 +70,16 @@ def scan_text(text, filename="<staged>"):
         if not matched_value:
             matched_value = line.strip()
 
+        value_ignored = allowlist is not None and allowlist.is_value_ignored(matched_value)
+        status = "allowlisted" if (file_ignored or value_ignored) else "blocked"
+
         findings.append({
             "file": filename,
             "line": line_num,
             "type": verdict["type"],
             "method": verdict["method"],
             "masked_sample": _mask(matched_value),
+            "status": status,
         })
     return findings
 

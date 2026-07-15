@@ -6,4 +6,74 @@ detection to MongoDB, and shows everything on a Flask dashboard.
 
 Stack: Python 3 · Flask · Jinja2 · Bootstrap · Chart.js · MongoDB (PyMongo) · Git hooks.
 
-> Placeholder — setup, run, and hook-install instructions will be filled in as the project is built (see IMPLEMENTATION.md).
+## Setup
+
+```powershell
+cd secret-guard
+python -m venv venv
+venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+Create a `.env` file in the project root with your MongoDB connection string (a local
+MongoDB instance or a free Atlas cluster both work):
+
+```
+MONGO_URI=mongodb://localhost:27017
+MONGO_DB_NAME=secretguard
+```
+
+## Run the dashboard + API
+
+```powershell
+venv\Scripts\python.exe run.py
+```
+
+Then open:
+- `http://localhost:5000/` — dashboard (stat cards, severity/trend charts, recent activity)
+- `http://localhost:5000/history` — searchable, filterable detection history
+
+REST API: `POST /api/scan`, `POST /api/detections`, `GET /api/detections`,
+`GET /api/detections/<id>`, `GET /api/stats/summary`, `GET /api/stats/trends`,
+`PATCH /api/detections/<id>`.
+
+## Install the pre-commit hook (the blocking part)
+
+```powershell
+.\hooks\install.ps1
+```
+
+This copies `hooks/pre-commit` into `.git/hooks/`. From then on, any `git commit` that
+introduces a recognizable secret (AWS keys, GitHub tokens, OpenAI keys, Stripe keys, Google
+API keys, JWTs, DB connection strings, generic `api_key=`/`secret=`/`token=` assignments,
+or any high-entropy string) is
+blocked locally, with a message naming the file, line, and secret type. Detection runs
+in-process — no server required — and the message it produces is best-effort logged to the
+Flask app at `http://localhost:5000/api/detections` if it happens to be running.
+
+## Run the tests
+
+```powershell
+venv\Scripts\python.exe -m pytest
+```
+
+Covers `detector/regex_rules.py`, `detector/entropy.py`, `detector/aggregator.py`, and
+`detector/scanner.py` — the pure-Python detection engine, independent of Flask/MongoDB.
+
+## Project layout
+
+```
+app/        Flask app: REST API (routes.py), dashboard (dashboard.py), models, MongoDB access
+detector/   Detection engine: regex rules, entropy, aggregator, scanner (pure Python)
+hooks/      Git pre-commit hook + installer
+templates/  Jinja2 dashboard pages (Bootstrap + Chart.js)
+static/     CSS + Chart.js setup
+tests/      pytest suite for the detection engine
+run.py      Flask entry point
+```
+
+See `IMPLEMENTATION.md` for the full task-by-task build log.
+
+## Screenshots
+
+_Placeholder — add dashboard and history screenshots here._
