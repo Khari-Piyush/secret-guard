@@ -10,7 +10,7 @@ except ImportError:  # allows `python detector/scanner.py` direct execution
     from aggregator import decide
     from entropy import is_high_entropy, shannon_entropy
 
-_SPLIT_RE = re.compile(r"""[\s"'=:,;()\[\]{}]+""")
+_SPLIT_RE = re.compile(r"""[\s"'=,;()\[\]{}]+|:(?!/)""")
 _MIN_CANDIDATE_LEN = 8
 
 

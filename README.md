@@ -9,9 +9,11 @@ Stack: Python 3 · Flask · Jinja2 · Bootstrap · Chart.js · MongoDB (PyMongo)
 ## Install as a CLI (pip)
 
 ```bash
-pip install secretguard-cli   # from PyPI (future)
+pip install secretguard-cli              # CLI + hook only (lightweight)
+pip install "secretguard-cli[dashboard]" # + Flask dashboard deps
 # or, from source:
 pip install -e .
+pip install -e ".[dashboard]"
 ```
 
 Then use the `secretguard` command anywhere:
@@ -33,7 +35,7 @@ Exit codes: `0` = clean, `1` = secret found.
 cd secret-guard
 python -m venv venv
 venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -e ".[dashboard]"   # installs CLI + Flask, PyMongo, python-dotenv
 ```
 
 Create a `.env` file in the project root with your MongoDB connection string (a local
@@ -58,15 +60,6 @@ REST API: `POST /api/scan`, `POST /api/detections`, `GET /api/detections`,
 `GET /api/detections/<id>`, `GET /api/stats/summary`, `GET /api/stats/trends`,
 `PATCH /api/detections/<id>`.
 
-## Install hooks (alternative: PowerShell script)
-
-```powershell
-.\hooks\install.ps1
-```
-
-This copies `hooks/pre-commit` into `.git/hooks/` directly. Prefer `secretguard init`
-when the CLI is installed — it works on both Windows and Unix.
-
 From then on, any `git commit` that introduces a recognizable secret (AWS keys, GitHub
 tokens, OpenAI keys, Stripe keys, Google API keys, JWTs, DB connection strings, generic
 `api_key=`/`secret=`/`token=` assignments, or any high-entropy string) is blocked locally,
@@ -86,10 +79,9 @@ Covers `detector/regex_rules.py`, `detector/entropy.py`, `detector/aggregator.py
 ## Project layout
 
 ```
-secretguard/   pip-installable CLI package (cli.py) + bundled hook scripts
+secretguard/   pip-installable CLI package (cli.py, hook.py)
 detector/      Detection engine: regex rules, entropy, aggregator, scanner (pure Python)
 app/           Flask app: REST API (routes.py), dashboard (dashboard.py), models, MongoDB access
-hooks/         Source hook scripts + PowerShell installer
 templates/     Jinja2 dashboard pages (Bootstrap + Chart.js)
 static/        CSS + Chart.js setup
 tests/         pytest suite for the detection engine
