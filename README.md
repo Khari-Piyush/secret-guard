@@ -35,7 +35,7 @@ Exit codes: `0` = clean, `1` = secret found.
 cd secret-guard
 python -m venv venv
 venv\Scripts\Activate.ps1
-pip install -e ".[dashboard]"   # installs CLI + Flask, PyMongo, python-dotenv
+pip install -e ".[dashboard]"   # installs CLI deps + Flask/PyMongo/python-dotenv
 ```
 
 Create a `.env` file in the project root with your MongoDB connection string (a local

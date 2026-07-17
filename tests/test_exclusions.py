@@ -102,3 +102,54 @@ def test_email_in_config_not_flagged():
     # email must not trigger entropy; regex has no email pattern
     entropy_findings = [f for f in findings if f["method"] == "entropy"]
     assert not entropy_findings, "Email must not be flagged by entropy layer"
+
+
+# ---------------------------------------------------------------------------
+# Word-join exclusion — slash/dot/dash/underscore-joined pure-alpha segments
+# ---------------------------------------------------------------------------
+
+def test_word_join_slash_packages_is_excluded():
+    # "Flask/PyMongo/python-dotenv" appears in README/docs; not a secret
+    assert is_excluded_shape("Flask/PyMongo/python-dotenv")
+
+
+def test_word_join_dot_java_package_is_excluded():
+    # Java/Spring package names use dot separators
+    assert is_excluded_shape("com.example.myapp.service.repository")
+
+
+def test_word_join_slash_source_path_is_excluded():
+    # Source-tree path with pure-alpha segments
+    assert is_excluded_shape("src/components/ButtonGroup/index")
+
+
+def test_word_join_dash_chain_is_excluded():
+    # Dash-joined word chain (common in CSS class names, package names)
+    assert is_excluded_shape("my-long-component-name-that-exceeds-twenty")
+
+
+def test_word_join_with_digit_segment_is_not_excluded():
+    # Any segment containing a digit means this is NOT a pure word-join
+    assert not is_excluded_shape("wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")
+
+
+def test_flask_package_list_not_flagged_by_entropy():
+    # Core regression: Flask/PyMongo/python-dotenv must not trigger entropy
+    assert not is_high_entropy("Flask/PyMongo/python-dotenv")
+
+
+def test_aws_secret_key_with_slashes_still_caught():
+    # 40-char base64 containing / — must still be blocked (regex or entropy)
+    # AWS Secret Key regex: [A-Za-z0-9/+=]{40} with non-base64 boundary chars
+    line = 'secret_key = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"'
+    findings = scan_text(line)
+    blocked = [f for f in findings if f["status"] == "blocked"]
+    assert blocked, "40-char base64 AWS secret key containing / must still be flagged"
+
+
+def test_package_list_in_readme_comment_not_flagged():
+    # Real-world README line that previously required a wording workaround
+    line = 'pip install -e ".[dashboard]"   # installs CLI deps + Flask/PyMongo/python-dotenv'
+    findings = scan_text(line)
+    entropy_findings = [f for f in findings if f["method"] == "entropy"]
+    assert not entropy_findings, "README comment with package list must not be flagged by entropy"

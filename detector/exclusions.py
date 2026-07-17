@@ -3,7 +3,7 @@ Known non-secret shapes that the entropy layer should skip.
 
 These are structured strings that happen to have high character diversity but are
 NOT random-purpose secrets: email addresses, UUIDs, git SHAs, semver strings,
-ISO timestamps, credential-free URLs, and file paths.
+ISO timestamps, credential-free URLs, file paths, and word-joined identifiers.
 
 IMPORTANT: these exclusions apply to the entropy layer ONLY.  The regex layer
 (detector/regex_rules.py) never consults this module, so a string that matches a
@@ -58,6 +58,19 @@ _FILE_PATH = re.compile(
     r"|^\.{1,2}[/\\]"                                  # ./ or ../
 )
 
+# Word-joined identifiers: slash/dot/dash/underscore-separated segments where
+# every segment is purely alphabetic (no digits).
+#
+# Matches: Flask/PyMongo/python-dotenv, src/utils/helpers, com.example.myapp
+# Does NOT match: strings where any segment contains a digit (e.g. K7MDENG)
+#
+# Real secrets virtually always contain digits; word-joined names never do.
+# This pattern requires at least two segments so single words (which are too
+# short to reach min_len=20 anyway) are irrelevant.
+_WORD_JOIN = re.compile(
+    r"^[a-zA-Z]+([/.\-_][a-zA-Z]+)+$"
+)
+
 _EXCLUSION_PATTERNS = [
     _EMAIL,
     _UUID,
@@ -66,6 +79,7 @@ _EXCLUSION_PATTERNS = [
     _ISO_TIMESTAMP,
     _URL_NO_CREDS,
     _FILE_PATH,
+    _WORD_JOIN,
 ]
 
 
