@@ -102,3 +102,7 @@ See `IMPLEMENTATION.md` for the full task-by-task build log.
 ## Screenshots
 
 _Placeholder — add dashboard and history screenshots here._
+
+## Author
+
+Built by **Piyush Khari** — piyushkhari159@gmail.com
