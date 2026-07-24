@@ -1,5 +1,7 @@
 # SecretGuard
 
+[![GitHub](https://img.shields.io/badge/github-Khari--Piyush%2Fsecret--guard-blue)](https://github.com/Khari-Piyush/secret-guard)
+
 Secret detection and prevention system for Git repositories. Detects API keys, tokens, and
 passwords in staged commits using regex + Shannon entropy, blocks the commit, logs the
 detection to MongoDB, and shows everything on a Flask dashboard.

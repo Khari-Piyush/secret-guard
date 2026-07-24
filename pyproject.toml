@@ -39,10 +39,10 @@ dashboard = [
 [project.scripts]
 secretguard = "secretguard.cli:main"
 
-# TODO: update these URLs once the GitHub repository is created
 [project.urls]
-Homepage = "https://github.com/piyushkhari/secretguard-cli"
-Repository = "https://github.com/piyushkhari/secretguard-cli"
+Homepage = "https://github.com/Khari-Piyush/secret-guard"
+Repository = "https://github.com/Khari-Piyush/secret-guard"
+Issues = "https://github.com/Khari-Piyush/secret-guard/issues"
 
 [tool.setuptools.packages.find]
 where = ["."]
