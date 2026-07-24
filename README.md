@@ -1,102 +1,150 @@
+<div align="center">
+
+<img src="assets/secretguard-icon.png" alt="SecretGuard" width="96" height="96" />
+
 # SecretGuard
 
-[![GitHub](https://img.shields.io/badge/github-Khari--Piyush%2Fsecret--guard-blue)](https://github.com/Khari-Piyush/secret-guard)
+### Stop secrets before they reach Git.
 
-Secret detection and prevention system for Git repositories. Detects API keys, tokens, and
-passwords in staged commits using regex + Shannon entropy, blocks the commit, logs the
-detection to MongoDB, and shows everything on a Flask dashboard.
+An open-source CLI that scans every commit **locally** and blocks API keys, tokens, and passwords the moment they appear — in under a second, before they ever reach a remote.
 
-Stack: Python 3 · Flask · Jinja2 · Bootstrap · Chart.js · MongoDB (PyMongo) · Git hooks.
-
-## Install as a CLI (pip)
+[![PyPI version](https://img.shields.io/pypi/v/secretguard-cli?color=00c48c&label=pypi)](https://pypi.org/project/secretguard-cli/)
+[![Python](https://img.shields.io/pypi/pyversions/secretguard-cli?color=1f6feb)](https://pypi.org/project/secretguard-cli/)
+[![Tests](https://img.shields.io/badge/tests-59%20passing-brightgreen)](#development)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-lightgrey)](#installation)
 
 ```bash
-pip install secretguard-cli              # CLI + hook only (lightweight)
-pip install "secretguard-cli[dashboard]" # + Flask dashboard deps
-# or, from source:
-pip install -e .
-pip install -e ".[dashboard]"
+pip install secretguard-cli
 ```
 
-Then use the `secretguard` command anywhere:
+</div>
+
+---
+
+<div align="center">
+<img src="assets/terminal.png" alt="SecretGuard blocking a commit that contains an AWS key" width="620" />
+</div>
+
+---
+
+## Why SecretGuard
+
+Once a secret is committed, it lives in your Git history **forever** — even if you delete the line in the next commit. Automated bots scan public repositories continuously and find leaked keys within minutes, leading to cloud-bill abuse, data breaches, and account takeover.
+
+The only fully reliable defense is to **never let the secret get committed in the first place.** That's exactly what SecretGuard does: it hooks into your commit, scans the staged changes on your machine, and blocks the commit if a secret is found.
+
+## Features
+
+- **Two-layer detection** — Regex patterns catch known formats (AWS, GitHub, Stripe, OpenAI, Google, JWT, DB URIs). A Shannon-entropy layer catches the random, unknown secrets no pattern anticipates.
+- **Blocks at commit time** — A Git `pre-commit` hook stops the leak before history records it.
+- **Local-first & private** — Everything runs on your machine. Your code never leaves the device. Zero telemetry.
+- **Smart false-positive filter** — Emails, UUIDs, git hashes, semver, timestamps, and file paths look random but aren't secrets, so you're not blocked for nothing.
+- **One-command setup** — `secretguard init` wires up the hooks. Works identically on Windows, macOS, and Linux.
+- **Allowlist when you mean it** — Mark a placeholder or test fixture safe with `secretguard ignore`.
+- **Secrets never stored raw** — Detections keep only a masked sample (e.g. `AK****************ES`).
+
+## Installation
+
+Requires **Python 3.9+** and **Git**.
+
+```bash
+pip install secretguard-cli
+cd your-project
+secretguard init
+```
+
+That's it — your commits are now protected.
+
+Want the optional web dashboard (Flask + MongoDB)?
+
+```bash
+pip install "secretguard-cli[dashboard]"
+```
+
+## Usage
+
+| Command | What it does |
+| --- | --- |
+| `secretguard init` | Install the hooks in the current repo |
+| `secretguard scan` | Scan your staged changes |
+| `secretguard scan .` | Audit the entire project tree |
+| `secretguard status` | Show hook state and allowlist entries |
+| `secretguard ignore <value>` | Mark a safe string as allowed |
+| `secretguard uninstall` | Remove the hooks cleanly |
+
+Every command returns a standard exit code — `0` clean, `1` secret found — so it drops straight into CI.
+
+### Example
+
+```console
+$ git commit -m "ship payment fix"
+
+SecretGuard ✕  secret detected — commit blocked
+
+  config.py:42  AWS Access Key  AK****************ES
+
+  move it to an env var, or:  secretguard ignore <value>
+```
+
+## How it works
 
 ```
-secretguard init              # install hooks into the current repo
-secretguard scan              # scan staged diff
-secretguard scan src/         # scan a file or directory tree
-secretguard status            # show hook state + allowlist entries
-secretguard ignore "tests/*"  # add an entry to .secretguardignore
-secretguard uninstall         # remove hooks from the current repo
+ git commit  →  pre-commit hook  →  detection engine  →  block + warn
+                                          │
+                                   regex + entropy
+                                          │
+                                    (allowlist check)
 ```
 
-Exit codes: `0` = clean, `1` = secret found.
+1. The `pre-commit` hook reads your staged diff (`git diff --cached`).
+2. Each candidate string runs through the **regex** layer (known providers) and the **entropy** layer (unknown/random secrets), after a structural filter removes non-secret shapes like emails and UUIDs.
+3. If anything is flagged, the hook prints the file, line, and secret type, and exits non-zero — which aborts the commit.
 
-## Setup (from source / dashboard development)
+## Allowlist
 
-```powershell
+Create a `.secretguardignore` file in your repo root to mark safe values or paths:
+
+```
+# exact values
+your_api_key_here
+AKIAIOSFODNN7EXAMPLE
+
+# glob paths
+tests/*
+```
+
+Or add entries from the CLI:
+
+```bash
+secretguard ignore "AKIAIOSFODNN7EXAMPLE"
+```
+
+## Development
+
+```bash
+git clone https://github.com/Khari-Piyush/secret-guard
 cd secret-guard
-python -m venv venv
-venv\Scripts\Activate.ps1
-pip install -e ".[dashboard]"   # installs CLI deps + Flask/PyMongo/python-dotenv
+python -m venv venv && source venv/bin/activate    # Windows: venv\Scripts\activate
+pip install -e ".[dashboard]"
+pytest        # 59 tests
 ```
 
-Create a `.env` file in the project root with your MongoDB connection string (a local
-MongoDB instance or a free Atlas cluster both work):
+## Roadmap
 
-```
-MONGO_URI=mongodb://localhost:27017
-MONGO_DB_NAME=secretguard
-```
-
-## Run the dashboard + API
-
-```powershell
-venv\Scripts\python.exe run.py
-```
-
-Then open:
-- `http://localhost:5000/` — dashboard (stat cards, severity/trend charts, recent activity)
-- `http://localhost:5000/history` — searchable, filterable detection history
-
-REST API: `POST /api/scan`, `POST /api/detections`, `GET /api/detections`,
-`GET /api/detections/<id>`, `GET /api/stats/summary`, `GET /api/stats/trends`,
-`PATCH /api/detections/<id>`.
-
-From then on, any `git commit` that introduces a recognizable secret (AWS keys, GitHub
-tokens, OpenAI keys, Stripe keys, Google API keys, JWTs, DB connection strings, generic
-`api_key=`/`secret=`/`token=` assignments, or any high-entropy string) is blocked locally,
-with a message naming the file, line, and secret type. Detection runs in-process — no
-server required — and findings are best-effort logged to the Flask app at
-`http://localhost:5000/api/detections` if it happens to be running.
-
-## Run the tests
-
-```powershell
-venv\Scripts\python.exe -m pytest
-```
-
-Covers `detector/regex_rules.py`, `detector/entropy.py`, `detector/aggregator.py`, and
-`detector/scanner.py` — the pure-Python detection engine, independent of Flask/MongoDB.
-
-## Project layout
-
-```
-secretguard/   pip-installable CLI package (cli.py, hook.py)
-detector/      Detection engine: regex rules, entropy, aggregator, scanner (pure Python)
-app/           Flask app: REST API (routes.py), dashboard (dashboard.py), models, MongoDB access
-templates/     Jinja2 dashboard pages (Bootstrap + Chart.js)
-static/        CSS + Chart.js setup
-tests/         pytest suite for the detection engine
-run.py         Flask entry point
-pyproject.toml pip package definition (name: secretguard-cli, entry point: secretguard)
-```
-
-See `IMPLEMENTATION.md` for the full task-by-task build log.
-
-## Screenshots
-
-_Placeholder — add dashboard and history screenshots here._
+- [x] Regex + entropy detection engine
+- [x] `pre-commit` hook with commit blocking
+- [x] CLI (`init` · `scan` · `status` · `ignore` · `uninstall`)
+- [x] Structural false-positive filter
+- [x] Published to PyPI
+- [ ] Optional ML classifier to push accuracy further
+- [ ] `pre-push` + CI/GitHub Action backstops
+- [ ] Full Git-history scanning
 
 ## Author
 
-Built by **Piyush Khari** — piyushkhari159@gmail.com
+Built by **Piyush Khari** — [GitHub](https://github.com/Khari-Piyush)
+
+## License
+
+[MIT](LICENSE) © 2026 Piyush Khari
